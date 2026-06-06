@@ -4,8 +4,14 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import authRouter from "./auth/auth.routes";
 import authE2ERouter from "./auth/e2e.routes";
-import supportRouter from "./support/support.routes";
 import { requireAuth } from "./auth/auth.middleware";
+
+// Role-based routers
+import supportRouter from "./support/support.routes";
+import lettersRouter from "./letters/letters.routes";
+import applicationsRouter from "./applications/applications.routes";
+import academicsRouter from "./academics/academics.routes";
+import adaptiveRouter from "./adaptive/adaptive.routes";
 
 async function main() {
   dotenv.config();
@@ -26,7 +32,11 @@ async function main() {
   app.use(cookieParser());
 
   app.use((req, res, next) => {
-    console.log(`${req.method} ${req.url}`);
+    const log = `[${new Date().toISOString()}] ${req.method} ${req.originalUrl}\n`;
+    console.log(log);
+    try {
+      require("fs").appendFileSync("server.log", log);
+    } catch (e) {}
     next();
   });
 
@@ -40,14 +50,24 @@ async function main() {
   app.use("/auth", authRouter);
   app.use("/auth", authE2ERouter);
 
-  //protect
-  app.use("/api", requireAuth);
-  app.use("/api/support", supportRouter);
+  // API Routes — each role gets its own router
+  const apiRouter = express.Router();
+  apiRouter.use(requireAuth);
+
+  // Role-specific endpoints
+  apiRouter.use("/support", supportRouter);         // POST /api/support/run
+  apiRouter.use("/letters", lettersRouter);          // POST /api/letters/run
+  apiRouter.use("/applications", applicationsRouter); // POST /api/applications/run
+  apiRouter.use("/academics", academicsRouter);      // POST /api/academics/run
+  apiRouter.use("/compose", adaptiveRouter);         // POST /api/compose/run
+
+  app.use("/api", apiRouter);
 
   const port = Number(process.env.PORT || 5000);
 
   app.listen(port, () => {
     console.log(`Server is running on port ${port}`);
+    console.log(`Routes: /api/support, /api/letters, /api/applications, /api/academics, /api/compose`);
   });
 }
 

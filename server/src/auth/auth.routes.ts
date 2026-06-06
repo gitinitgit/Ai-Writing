@@ -103,7 +103,7 @@ router.get("/callback", async (req, res) => {
       name: authResult.user.name,
     });
 
-    const redirectUrl = `${extractEnv("FRONTEND_URL")}/support`;
+    const redirectUrl = `${extractEnv("FRONTEND_URL")}/dashboard`;
     console.log("Redirecting user to:", redirectUrl);
     return res.redirect(redirectUrl);
   } catch (e) {

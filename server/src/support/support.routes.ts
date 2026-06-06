@@ -1,82 +1,21 @@
 import { Router } from "express";
-import { DraftSchema, Provider, RequestSchema } from "./support.schema";
-import { createAgent } from "langchain";
-import { MessagesValue, StateSchema } from "@langchain/langgraph";
+import { SupportRequestSchema } from "./support.schema";
+import { UnifiedOutputSchema } from "../shared/shared.schema";
 import { TavilyResult, tavilySearch } from "./tavily";
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
-import { ChatOpenAI } from "@langchain/openai";
+import { getModel } from "../shared/llm";
+import { buildSupportPrompt, buildSupportSystemPrompt } from "./support.prompts";
+import type { LanguageCode } from "../shared/languages";
 
 const router = Router();
 
-const AgentState = new StateSchema({ messages: MessagesValue });
-
-function makeAgent(provider: Provider) {
-  const model =
-    provider === "openai"
-      ? new ChatOpenAI({
-        model: "gpt-4o-mini",
-      })
-      : new ChatGoogleGenerativeAI({
-        model: "gemini-2.5-flash",
-        apiKey: process.env.GOOGLE_API_KEY,
-      });
-
-  return createAgent({
-    model,
-    stateSchema: AgentState,
-    tools: [],
-    responseFormat: DraftSchema,
-    systemPrompt: "Return strict JSON only. No Markdown. No extra keys",
-  });
-}
+/* ── Helpers ───────────────────────────────────────────────── */
 
 function shouldWebSearch(ticket: string) {
-  const ticketLowerCase = ticket.toLowerCase();
-
-  if (/\b(non-?docs?|no\s+docs?)\b/.test(ticketLowerCase)) return false;
-
+  const t = ticket.toLowerCase();
+  if (/\b(non-?docs?|no\s+docs?)\b/.test(t)) return false;
   const technicalSignals =
     /\b(docs?|documentation|oauth|oidc|redirect_uri|callback|webhook|signature|hmac|idempotenc(y|e)|integration|sdk|api|sso|saml|okta|scim)\b/;
-
-  return technicalSignals.test(ticketLowerCase);
-}
-
-function formatSearchResults(results: TavilyResult[]) {
-  if (!results.length) return "none";
-
-  return results
-    .map((res, index) => {
-      const snip = res.snippet?.trim() ? res.snippet.trim() : "no snippet";
-
-      return `#${index + 1} ${res.title}\n${res.url}\n${snip}`;
-    })
-    .join("\n\n");
-}
-
-function createPrompt(args: { ticket: string; searchResults: TavilyResult[] }) {
-  const hasSearchResult = args.searchResults.length > 0;
-
-  return [
-    "You are a B2B support desk agent.",
-    "Write a customer-ready reply.",
-    "",
-    "Output ONLY strict JSON with this exact shape:",
-    '{ "reply": string, "sources": string[] }',
-    "",
-    "Rules:",
-    "- Be polite, clear, short paragraphs.",
-    "- Ask for missing info if needed.",
-    "- Do NOT make strong promises (no guarantees).",
-    hasSearchResult
-      ? "- If you used any webSearch result, sources[] MUST contain 1–3 URLs FROM the provided webSearch results."
-      : "- sources[] MUST be [].",
-    "",
-    "webSearch results:",
-    formatSearchResults(args.searchResults),
-    "",
-    "Ticket:",
-    args.ticket,
-  ].join("\n");
+  return technicalSignals.test(t);
 }
 
 function uniq(arr: string[]) {
@@ -92,25 +31,24 @@ function isHttpUrl(input: string) {
   }
 }
 
-router.post("/run", async (req, res) => {
-  const parsed = RequestSchema.safeParse(req.body);
+/* ── Route ─────────────────────────────────────────────────── */
 
+router.post("/run", async (req, res) => {
+  const parsed = SupportRequestSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Invalid input" });
   }
 
-  const { provider, text } = parsed.data;
+  const { provider, text, language } = parsed.data;
   const ticket = text.trim();
 
-  // set some rules -> web search ? or dont ?
+  console.log(`[Support] Provider: ${provider}`);
 
+  // Web search
   const doWebSearch = shouldWebSearch(ticket);
-
   let searchResults: TavilyResult[] = [];
-
   try {
     if (doWebSearch) {
-      const ticket = text.trim();
       searchResults = await tavilySearch({ query: ticket.slice(0, 200) });
     }
   } catch {
@@ -118,53 +56,43 @@ router.post("/run", async (req, res) => {
   }
 
   try {
-    const agent = makeAgent(provider);
-    const prompt = createPrompt({ ticket, searchResults });
-
-    const out = await agent.invoke({
-      messages: [{ role: "user", content: prompt }],
+    const model = getModel(provider);
+    const prompt = buildSupportPrompt({
+      text: ticket,
+      language: language as LanguageCode,
+      searchResults,
     });
+    const systemPrompt = buildSupportSystemPrompt();
 
-    const draft = DraftSchema.parse(out.structuredResponse);
+    // Use UnifiedOutputSchema — same schema for ALL roles
+    const structuredModel = model.withStructuredOutput(UnifiedOutputSchema);
+    const out = await structuredModel.invoke([
+      { role: "system", content: systemPrompt },
+      { role: "user", content: prompt },
+    ]);
 
-    let sources = uniq(draft.sources).filter(
-      (source) => typeof source === "string",
-    );
-    sources = sources.filter(isHttpUrl).slice(0, 3);
+    const draft = UnifiedOutputSchema.parse(out);
 
-    if (doWebSearch && searchResults.length > 0) {
-      const allowed = uniq(
-        searchResults
-          .map((searchRes) =>
-            typeof searchRes.url === "string" ? searchRes.url.trim() : "",
-          )
-          .filter(Boolean),
-      );
-
-      if (sources.length === 0) {
-        return res.status(422).json({
-          error: "sources are empty",
-        });
-      }
-
-      const badSources = sources.filter((source) => !allowed.includes(source));
-
-      if (badSources.length > 0) {
-        return res.status(422).json({
-          error: "sources not allowed",
-          badSources,
-          allowedSources: allowed.slice(0, 3),
-        });
-      }
-
-      return res.json({ reply: draft.reply, sources });
+    let sources = uniq(draft.sources).filter(isHttpUrl).slice(0, 3);
+    if (searchResults.length > 0) {
+      const allowed = searchResults.map((r) => r.url).filter(isHttpUrl);
+      sources = sources.filter((s) => allowed.includes(s));
     }
 
-    return res.json({ reply: draft.reply, sources: [] });
+    return res.json({
+      reply: draft.content,
+      subject: draft.title || "",
+      sources,
+      language,
+      detectedIntent: "Customer Support Reply",
+      detectedServiceType: "support",
+      detectedSubType: "ticket_reply",
+      confidence: 1,
+    });
   } catch (err) {
-    console.error("Agent execution failed:", err);
+    console.error("Support agent failed:", err);
     return res.status(500).json({
-      error: "Source agent failed",
+      error: "Agent failed",
       details: err instanceof Error ? err.message : String(err),
     });
   }

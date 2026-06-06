@@ -1,69 +1,74 @@
-import SupportAgentUi from "@/components/support/support-agent-ui";
+import WritingAgentUi from "@/components/writing/writing-agent-ui";
 import { apiPost } from "@/lib/api";
+import { SERVICES } from "@/lib/services";
 import {
   ResponseSchema,
   type CallAgentPayload,
   type Provider,
   type ResultState,
-  type SupportResponse,
 } from "@/lib/support.types";
 import { useState } from "react";
 
+const SERVICE = SERVICES.support;
+
 export default function Support() {
   const [provider, setProvider] = useState<Provider>("openai");
+  const [subType, setSubType] = useState(SERVICE.subTypes[0].value);
+  const [language, setLanguage] = useState("en");
   const [ticket, setTicket] = useState("");
-
+  const [metadata, setMetadata] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-
   const [result, setResult] = useState<ResultState | null>(null);
 
-  function resetUiForNewTask() {
-    setResult(null);
-  }
-
-  async function callAgent(payload: CallAgentPayload) {
-    setLoading(true);
-
-    const res = await apiPost("/api/support/run", payload);
-
-    setLoading(false);
-
-    if (!res.ok) {
-      return null;
-    }
-
-    const parsed = ResponseSchema.safeParse(res.data);
-
-    if (!parsed.success) {
-      return null;
-    }
-
-    return parsed.data as SupportResponse;
+  function handleMetadataChange(key: string, val: string) {
+    setMetadata((prev) => ({ ...prev, [key]: val }));
   }
 
   async function startAgentRun() {
-    resetUiForNewTask();
+    setResult(null);
+    const trimmed = ticket.trim();
+    if (!trimmed) return;
 
-    const getTicket = ticket.trim();
+    const payload: CallAgentPayload = {
+      provider,
+      serviceType: SERVICE.key,
+      subType,
+      language,
+      text: trimmed,
+      metadata,
+    };
 
-    if (!getTicket) return;
+    setLoading(true);
+    const res = await apiPost("/api/support/run", payload);
+    setLoading(false);
 
-    const data = await callAgent({ provider, text: getTicket });
+    if (!res.ok) return;
 
-    if (!data) return;
+    const parsed = ResponseSchema.safeParse(res.data);
+    if (!parsed.success) return;
 
     setResult({
-      reply: data.reply,
-      sources: data.sources,
+      reply: parsed.data.reply,
+      subject: parsed.data.subject || "",
+      sources: parsed.data.sources,
+      detectedIntent: parsed.data.detectedIntent,
+      confidence: parsed.data.confidence,
     });
   }
 
   return (
-    <SupportAgentUi
+    <WritingAgentUi
+      service={SERVICE}
       provider={provider}
       onProviderChange={setProvider}
-      ticket={ticket}
-      onTicketChange={setTicket}
+      subType={subType}
+      onSubTypeChange={setSubType}
+      language={language}
+      onLanguageChange={setLanguage}
+      text={ticket}
+      onTextChange={setTicket}
+      metadata={metadata}
+      onMetadataChange={handleMetadataChange}
       loading={loading}
       result={result}
       onAgentRun={startAgentRun}

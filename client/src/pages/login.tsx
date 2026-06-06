@@ -9,7 +9,7 @@ export default function Login() {
 
   useEffect(() => {
     if (!loading && user) {
-      navigate("/support", { replace: true });
+      navigate("/dashboard", { replace: true });
     }
   }, [loading, user, navigate]);
 
@@ -31,26 +31,26 @@ export default function Login() {
       <div className="mx-auto max-w-[1200px] pt-10 md:pt-16">
         {/* Subtle label */}
         <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-400">
-          AI Support Desk · 2025
+          AI Writing Platform · 2025
         </p>
 
         {/* Hero Typography */}
         <div className="mt-8 md:mt-10">
           <h1 className="font-serif-display text-[clamp(3.5rem,10vw,8rem)] font-normal leading-[0.9] tracking-tight text-neutral-900">
-            Triage.
+            Write.
           </h1>
           <h2 className="font-serif-display text-[clamp(3.5rem,10vw,8rem)] font-normal italic leading-[0.95] tracking-tight text-neutral-800">
-            Reply.
+            Instantly.
           </h2>
         </div>
 
-        {/* Description + Button — positioned with comfortable spacing, not pinned to bottom */}
+        {/* Description + Button */}
         <div className="mt-12 flex flex-col items-start justify-between gap-8 md:mt-16 md:flex-row md:items-end">
           {/* Description */}
           <p className="max-w-md text-[15px] leading-relaxed text-neutral-500">
-            Paste a customer ticket. Get a polished, sourced reply drafted by
-            AI&nbsp;— backed by OpenAI or Gemini, augmented with live
-            documentation search.
+            From support replies to college admissions — get polished,
+            AI-drafted documents in English, Hindi, and 10 other Indian
+            languages.
           </p>
 
           {/* Sign In Button */}
