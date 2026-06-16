@@ -139,7 +139,7 @@ function SupportAgentUi(props: Props) {
           Live Agent Console
         </p>
         <h1 className="font-serif-display mt-3 text-4xl font-normal tracking-tight text-neutral-900 md:text-5xl">
-          Support Desk
+          AI Support
         </h1>
         <p className="mt-2 text-sm text-neutral-500">
           Provide the ticket below — the agent will draft a reply and surface

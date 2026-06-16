@@ -30,7 +30,7 @@ export default function CommonLayout() {
           <div className="flex items-center gap-8">
             <Link to={isLoggedIn ? "/dashboard" : "/"}>
               <span className="font-serif-display text-lg tracking-tight text-neutral-900">
-                Support Planner
+                AI Writing
               </span>
             </Link>
 
@@ -43,11 +43,10 @@ export default function CommonLayout() {
                     <Link
                       key={link.path}
                       to={link.path}
-                      className={`px-3 py-1.5 text-xs font-medium uppercase tracking-[0.12em] transition-colors ${
-                        isActive
+                      className={`px-3 py-1.5 text-xs font-medium uppercase tracking-[0.12em] transition-colors ${isActive
                           ? "bg-neutral-900 text-white"
                           : "text-neutral-500 hover:text-neutral-900"
-                      }`}
+                        }`}
                     >
                       {link.label}
                     </Link>

@@ -17,13 +17,6 @@ export default function Login() {
     window.location.href = `${BACKEND_URL}/auth/login`;
   }
 
-  if (loading)
-    return (
-      <div className="flex min-h-[80vh] items-center justify-center text-sm text-neutral-400">
-        Checking session...
-      </div>
-    );
-
   if (user) return null;
 
   return (
@@ -31,7 +24,7 @@ export default function Login() {
       <div className="mx-auto max-w-[1200px] pt-10 md:pt-16">
         {/* Subtle label */}
         <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-400">
-          AI Writing Platform · 2025
+          AI Writing Platform
         </p>
 
         {/* Hero Typography */}

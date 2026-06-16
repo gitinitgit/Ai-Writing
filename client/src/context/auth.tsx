@@ -69,22 +69,24 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [timedOut, setTimedOut] = useState(false);
+
+  // Give the session check a max of 2 seconds before redirecting to login
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setTimedOut(true), 2000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if ((!loading && !user) || (timedOut && !user)) {
       navigate("/login", { replace: true, state: { from: location.pathname } });
     }
-  }, [loading, navigate, user, location.pathname]);
+  }, [loading, navigate, user, location.pathname, timedOut]);
 
-  if (loading) return (
-    <div className="flex min-h-screen items-center justify-center bg-white">
-      <div className="flex flex-col items-center gap-4">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-900 border-t-transparent" />
-        <p className="text-sm font-medium text-neutral-500">Checking session...</p>
-      </div>
-    </div>
-  );
-  
+  // Show nothing while checking (no spinner, no text — feels instant)
+  if (loading && !timedOut) return null;
+
   if (!user) return null;
 
   return <>{children}</>;

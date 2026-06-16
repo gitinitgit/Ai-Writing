@@ -1,4 +1,4 @@
-Support Desk App — Auth E2E Test PRD (MVP)
+AI Writing App — Auth E2E Test PRD (MVP)
 Purpose
 
 Demonstrate end-to-end authentication testing using TestSprite:

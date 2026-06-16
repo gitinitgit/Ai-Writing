@@ -1,10 +1,10 @@
 {
   "meta": {
-    "project": "Support Desk App - Auth E2E Test",
+    "project": "AI Writing App - Auth E2E Test",
     "date": "2026-02-06",
     "prepared_by": "Software Development Manager"
   },
-  "product_overview": "This product implements end-to-end authentication testing for the Support Desk App backend, focusing on session-based authentication and API access control using httpOnly cookies.",
+  "product_overview": "This product implements end-to-end authentication testing for the AI Writing App backend, focusing on session-based authentication and API access control using httpOnly cookies.",
   "core_goals": [
     "Ensure backend authentication APIs are secure and functional.",
     "Validate cookie-based session management and enforcement of protected routes.",

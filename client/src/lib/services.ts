@@ -41,7 +41,7 @@ export const SERVICES: Record<string, ServiceConfig> = {
   },
   support: {
     key: "support",
-    label: "Support Desk",
+    label: "AI Support",
     description: "AI-powered customer support ticket replies with web search",
     icon: "🎧",
     color: "#6366f1",
